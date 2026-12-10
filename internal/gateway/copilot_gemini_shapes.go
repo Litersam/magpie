@@ -127,20 +127,20 @@ func shapeForGemini(s map[string]any, root bool, top map[string]any) bool {
 
 	// an array with no items: Vertex behind Copilot turns it away, and the
 	// untyped items are typed after (geminiTypes)
-	if s["type"] == "array" && s["items"] == nil {
+	if singleType(s["type"]) == "array" && s["items"] == nil {
 		s["items"] = map[string]any{}
 		changed = true
 	}
 
 	// an enum on an array belongs to its items
-	if _, has := s["enum"]; has && s["type"] == "array" {
+	if _, has := s["enum"]; has && singleType(s["type"]) == "array" {
 		if es, ok := s["enum"].([]any); ok && allStrings(es) {
 			items, _ := s["items"].(map[string]any)
 			if items == nil && s["items"] == nil {
 				items = map[string]any{"type": "string"}
 				s["items"] = items
 			}
-			if items != nil && items["enum"] == nil && (items["type"] == nil || items["type"] == "string") {
+			if items != nil && items["enum"] == nil && (items["type"] == nil || singleType(items["type"]) == "string") {
 				items["enum"] = es
 				if items["type"] == nil {
 					items["type"] = "string"
@@ -180,6 +180,34 @@ func allStrings(es []any) bool {
 		}
 	}
 	return true
+}
+
+// singleType is the single non-null JSON Schema type v names ("array" for
+// both "array" and ["array", "null"]), "" when v is absent or names more
+// than one non-null type.
+func singleType(v any) string {
+	if s, ok := v.(string); ok {
+		return s
+	}
+	ts, ok := v.([]any)
+	if !ok {
+		return ""
+	}
+	got := ""
+	for _, e := range ts {
+		s, ok := e.(string)
+		if !ok {
+			return ""
+		}
+		if s == "null" {
+			continue
+		}
+		if got != "" && got != s {
+			return ""
+		}
+		got = s
+	}
+	return got
 }
 
 // tupleItems is the items schema a tuple's positions share.
