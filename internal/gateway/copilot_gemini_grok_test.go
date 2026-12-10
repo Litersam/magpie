@@ -85,6 +85,8 @@ func TestCopilotGeminiReporterSchemas(t *testing.T) {
 			`"x":{"anyOf":[{"type":"string"},{"type":"null"}]}`, `"x":{"type":"string"`},
 		{"bare array", `{"type":"object","properties":{"items":{"type":"array"}}}`,
 			`"items":{"items":{"type":"string"},"type":"array"}`, ``},
+		{"bare nullable array", `{"type":"object","properties":{"items":{"type":["array","null"]}}}`,
+			`"items":{"items":{"type":"string"},"type":["array","null"]}`, ``},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -109,7 +111,7 @@ func TestCopilotGeminiReporterSchemas(t *testing.T) {
 									bad = true
 								}
 							}
-							if x["type"] == "array" && x["items"] == nil {
+							if singleType(x["type"]) == "array" && x["items"] == nil {
 								bad = true
 							}
 							for _, c := range x {

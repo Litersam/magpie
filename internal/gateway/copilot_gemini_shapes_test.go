@@ -24,7 +24,7 @@ func badGeminiShape(node any, root bool) string {
 		if _, ok := v["prefixItems"]; ok {
 			return "prefixItems"
 		}
-		if _, ok := v["enum"]; ok && v["type"] == "array" {
+		if _, ok := v["enum"]; ok && singleType(v["type"]) == "array" {
 			return "array enum"
 		}
 		if root && (v["oneOf"] != nil || v["anyOf"] != nil) {
@@ -72,6 +72,10 @@ func TestCopilotGeminiTakesToolShapes(t *testing.T) {
 		{"anyOf of one type", `{"type":"object","properties":{"v":{"anyOf":[{"type":"string","enum":["a"]},{"type":"string","enum":["b"]}]}}}`, `"v":{"enum":["a","b"],"type":"string"}`},
 		{"anyOf with untyped branches", `{"type":"object","properties":{"v":{"description":"d","anyOf":[{"description":"x"},{"type":"string"}]}}}`, `"v":{"type":"string","description":"d"}`},
 		{"enum on an array", `{"type":"object","properties":{"v":{"type":"array","enum":["a","b"]}}}`, `"v":{"items":{"enum":["a","b"],"type":"string"},"type":"array"}`},
+		{"non-string enum on a nullable array", `{"type":"object","properties":{"v":{"type":["array","null"],"enum":[0,1,2],"items":{"type":"integer"}}}}`, `"v":{"items":{"type":"integer"},"type":["array","null"]}`},
+		{"string enum on a nullable array", `{"type":"object","properties":{"v":{"type":["array","null"],"enum":["a","b"],"items":{"type":"string"}}}}`, `"v":{"items":{"enum":["a","b"],"type":"string"},"type":["array","null"]}`},
+		{"string enum on a nullable array with nullable string items", `{"type":"object","properties":{"v":{"type":["array","null"],"enum":["a","b"],"items":{"type":["string","null"]}}}}`, `"v":{"items":{"enum":["a","b"],"type":["string","null"]},"type":["array","null"]}`},
+		{"string enum on a nullable array without items", `{"type":"object","properties":{"v":{"type":["array","null"],"enum":["a","b"]}}}`, `"v":{"items":{"enum":["a","b"],"type":"string"},"type":["array","null"]}`},
 		{"oneOf at the root", `{"oneOf":[{"type":"object","properties":{"a":{"type":"string"}},"required":["a"]},{"type":"object","properties":{"b":{"type":"number"}},"required":["b"]}]}`, `{"properties":{"a":{"type":"string"},"b":{"type":"number"}},"type":"object"}`},
 		{"prefixItems", `{"type":"object","properties":{"p":{"type":"array","prefixItems":[{"type":"number"},{"type":"number"}]}}}`, `"p":{"items":{"type":"number"},"type":"array"}`},
 	}
@@ -114,7 +118,7 @@ func TestCopilotGeminiTakesToolShapes(t *testing.T) {
 // A schema with none of the six shapes goes as it came, byte for byte, and
 // another vendor's body is not touched.
 func TestCopilotGeminiToolShapesLeavesFitSchemas(t *testing.T) {
-	fit := `{"model":"gemini-3.8-flash","tools":[{"type":"function","function":{"name":"t","parameters":{"type":"object","properties":{"n":{"anyOf":[{"type":"string"},{"type":"null"}]},"u":{"oneOf":[{"type":"string"},{"type":"number"}]},"a":{"type":"array","items":{"type":"string"}}}}}}]}`
+	fit := `{"model":"gemini-3.8-flash","tools":[{"type":"function","function":{"name":"t","parameters":{"type":"object","properties":{"n":{"anyOf":[{"type":"string"},{"type":"null"}]},"u":{"oneOf":[{"type":"string"},{"type":"number"}]},"a":{"type":"array","items":{"type":"string"}},"na":{"type":["array","null"],"items":{"type":"string"}}}}}}]}`
 	if got := string(copilotGeminiToolShapes(provider.Provider{Account: &provider.Account{Agent: "copilot"}}, provider.Chat, []byte(fit))); got != fit {
 		t.Errorf("changed a fit schema: %s", got)
 	}
